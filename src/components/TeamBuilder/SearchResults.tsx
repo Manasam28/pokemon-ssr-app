@@ -13,7 +13,7 @@ const SearchResults = ({ results, onSelect }: Props) => {
   return (
     <ul
       id="pokemon-search-results"
-      className="absolute bg-white border rounded shadow-md w-full max-h-60 overflow-auto z-10"
+      className="absolute bg-white border rounded shadow-md w-auto max-h-60 overflow-auto z-10 min-w-full sm:min-w-[280px] md:min-w-[320px] lg:min-w-[360px] max-w-[90vw]"
       role="listbox"
       aria-label="Pokémon search results"
     >

@@ -13,19 +13,14 @@ export const useLocalStorage = <T>(key: string, initialValue: T) => {
       if (stored !== null) {
         setValue(JSON.parse(stored) as T);
       }
-    } catch {
-      // ignore
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    } catch {}
   }, [key]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
       window.localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // ignore
-    }
+    } catch {}
   }, [key, value]);
 
   return [value, setValue] as const;

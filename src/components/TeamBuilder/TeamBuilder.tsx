@@ -1,43 +1,25 @@
 'use client';
 
-import { useSyncExternalStore, useMemo, useState, useEffect } from 'react';
-import { fetchPokemonList, fetchPokemonDetails } from '../../lib/pokeapi';
-import type { Pokemon, PokemonListItem } from '@/types/pokemon';
+import { useEffect, useMemo, useState } from 'react';
+import { fetchPokemonList, fetchPokemonDetails } from '@/lib/pokeapi';
+import type { PokemonListItem } from '@/types/pokemon';
+
+import {
+  useTeamStore,
+  addPokemonToTeam,
+  removePokemonFromTeam,
+} from '@/hooks/useTeamStore';
 
 import SearchBar from './SearchBar';
 import SearchResults from './SearchResults';
 import TeamList from './TeamList';
-
-const getTeamSnapshotStr = () => {
-  if (typeof window === 'undefined') return '[]';
-  return localStorage.getItem('team') || '[]';
-};
-
-const subscribe = (callback: () => void) => {
-  if (typeof window === 'undefined') return () => {};
-  window.addEventListener('storage', callback);
-  return () => window.removeEventListener('storage', callback);
-};
 
 type TeamBuilderProps = {
   initialList?: PokemonListItem[];
 };
 
 const TeamBuilder = ({ initialList = [] }: TeamBuilderProps) => {
-  const teamStr = useSyncExternalStore(
-    subscribe,
-    getTeamSnapshotStr,
-    () => '[]'
-  );
-
-  const team: Pokemon[] = useMemo(() => {
-    try {
-      const parsed = JSON.parse(teamStr) as Pokemon[];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  }, [teamStr]);
+  const team = useTeamStore();
 
   const [pokemonList, setPokemonList] =
     useState<PokemonListItem[]>(initialList);
@@ -47,80 +29,51 @@ const TeamBuilder = ({ initialList = [] }: TeamBuilderProps) => {
   const [loading, setLoading] = useState(initialList.length === 0);
   const [adding, setAdding] = useState(false);
 
-  useEffect(() => {
-    if (initialList.length > 0) {
-      setPokemonList(initialList);
-      setLoading(false);
-      return;
-    }
+  const showError = (msg: string) => {
+    setError(msg);
+    setDropdownOpen(false);
+  };
 
-    setLoading(true);
-    fetchPokemonList()
-      .then((list) => {
-        setPokemonList(list);
-        setError(null);
-      })
-      .catch(() => setError('Failed to load Pokémon list.'))
-      .finally(() => setLoading(false));
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      if (initialList.length > 0) {
+        setPokemonList(initialList);
+        setLoading(false);
+        return;
+      }
+
+      setLoading(true);
+      fetchPokemonList()
+        .then((list) => setPokemonList(list))
+        .catch(() => showError('Failed to load Pokémon list.'))
+        .finally(() => setLoading(false));
+    });
   }, [initialList]);
 
   const filteredResults = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
-    if (!term) return [];
-    return pokemonList.filter((p) => p.name.toLowerCase().includes(term));
+    return term ? pokemonList.filter((p) => p.name.includes(term)) : [];
   }, [pokemonList, searchTerm]);
-
-  useEffect(() => {
-    if (searchTerm.trim().length > 0 && filteredResults.length === 0) {
-      setError('Pokémon not found');
-      setDropdownOpen(false);
-    }
-  }, [searchTerm, filteredResults]);
-
-  const updateTeam = (updated: Pokemon[]) => {
-    if (typeof window === 'undefined') return;
-    localStorage.setItem('team', JSON.stringify(updated));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'team' }));
-  };
-
-  const closeDropdownWithError = (message: string) => {
-    setError(message);
-    setDropdownOpen(false);
-  };
 
   const handleSelect = async (name: string) => {
     setError(null);
 
-    if (team.length >= 6) {
-      closeDropdownWithError('Your team is full (max 6).');
-      return;
-    }
-
-    if (team.some((p) => p.name === name)) {
-      closeDropdownWithError('This Pokémon is already in your team.');
-      return;
-    }
+    if (team.length >= 6) return showError('Your team is full (max 6).');
+    if (team.some((p) => p.name === name))
+      return showError('This Pokémon is already in your team.');
 
     setAdding(true);
     const details = await fetchPokemonDetails(name);
     setAdding(false);
 
-    if (!details) {
-      closeDropdownWithError('Pokémon not found');
-      return;
-    }
+    if (!details) return showError('Pokémon not found');
 
-    const updated = [...team, details];
-    updateTeam(updated);
+    addPokemonToTeam(details);
     setSearchTerm('');
     setDropdownOpen(false);
   };
 
-  const handleRemove = (name: string) => {
-    const updated = team.filter((p) => p.name !== name);
-    updateTeam(updated);
-  };
-
+  const handleRemove = (name: string) => removePokemonFromTeam(name);
   const showDropdown =
     dropdownOpen && filteredResults.length > 0 && searchTerm.trim().length > 0;
 
@@ -131,39 +84,40 @@ const TeamBuilder = ({ initialList = [] }: TeamBuilderProps) => {
         Search for Pokémon using the PokeAPI and build a team of up to 6.
       </p>
 
-      <div className="relative">
-        <SearchBar
-          searchTerm={searchTerm}
-          setSearchTerm={(value) => {
-            setSearchTerm(value);
-            setDropdownOpen(true);
-            if (error && error !== 'Failed to load Pokémon list.') {
-              setError(null);
-            }
-          }}
-          setDropdownOpen={setDropdownOpen}
-          ariaLabel="Search for a Pokémon to add to your team"
-          hasResults={filteredResults.length > 0}
-          isOpen={showDropdown}
-        />
+      <SearchBar
+        searchTerm={searchTerm}
+        setSearchTerm={(value) => {
+          setSearchTerm(value);
+          setDropdownOpen(true);
 
-        {loading && (
-          <p className="text-xs text-gray-500 mt-1">Loading Pokémon list...</p>
-        )}
+          if (!value.trim()) {
+            setError(null);
+            return;
+          }
 
-        {showDropdown && (
-          <SearchResults results={filteredResults} onSelect={handleSelect} />
-        )}
-      </div>
+          if (filteredResults.length === 0) {
+            showError('Pokémon not found');
+            return;
+          }
 
-      {pokemonList.length === 0 && !loading && !error && (
-        <p className="text-sm text-gray-500 mt-2">
-          No Pokémon available yet. Please try again shortly.
-        </p>
+          if (error) setError(null);
+        }}
+        setDropdownOpen={setDropdownOpen}
+        ariaLabel="Search for a Pokémon to add to your team"
+        hasResults={filteredResults.length > 0}
+        isOpen={showDropdown}
+      />
+
+      {loading && (
+        <p className="text-xs text-gray-500 mt-1">Loading Pokémon list...</p>
+      )}
+
+      {showDropdown && (
+        <SearchResults results={filteredResults} onSelect={handleSelect} />
       )}
 
       {error && (
-        <p className="text-red-600 text-sm mb-2 mt-2" role="alert">
+        <p className="text-red-600 text-sm mt-2 mb-1" role="alert">
           {error}
         </p>
       )}

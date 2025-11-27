@@ -21,7 +21,7 @@ export const usePokemonSearch = (query: string) => {
       try {
         setLoading(true);
         setError(null);
-        const list = await fetchPokemonList(500); // limit for performance
+        const list = await fetchPokemonList(500);
         const filtered = list.filter((p) =>
           p.name.toLowerCase().includes(trimmed)
         );

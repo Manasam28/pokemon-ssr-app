@@ -2,7 +2,6 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import TeamBuilder from '../TeamBuilder';
 import { vi } from 'vitest';
 
-// ---- Mock API Calls ----
 vi.mock('@/lib/pokeapi', () => ({
   fetchPokemonList: vi.fn().mockResolvedValue([
     { name: 'pikachu', url: '' },
@@ -11,7 +10,7 @@ vi.mock('@/lib/pokeapi', () => ({
     { name: 'squirtle', url: '' },
     { name: 'pidgey', url: '' },
     { name: 'rattata', url: '' },
-    { name: 'eevee', url: '' }, // 7th Pokémon for limit test
+    { name: 'eevee', url: '' },
   ]),
 
   fetchPokemonDetails: vi.fn((name: string) => {
@@ -40,11 +39,9 @@ describe('TeamBuilder Component', () => {
     const input = screen.getByPlaceholderText(/search pokémon/i);
     fireEvent.change(input, { target: { value: name } });
 
-    // dropdown item appears
     await screen.findByText(name);
     fireEvent.click(screen.getByText(name));
 
-    // team card appears
     await screen.findByText(new RegExp(name, 'i'));
   };
 
@@ -61,7 +58,6 @@ describe('TeamBuilder Component', () => {
     const input = screen.getByPlaceholderText(/search pokémon/i);
     fireEvent.change(input, { target: { value: 'invalid' } });
 
-    // Since "invalid" is not in list, component should show "not found"
     expect(await screen.findByText(/not found/i)).toBeInTheDocument();
   });
 });

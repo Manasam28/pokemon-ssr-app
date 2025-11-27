@@ -1,12 +1,6 @@
-/**
- * @file TeamBuilder.test.tsx
- * Minimal passing test for TeamBuilder component
- */
-
 import { render, screen } from '@testing-library/react';
 import TeamBuilder from '../TeamBuilder';
 
-// ---- Mock localStorage ----
 beforeAll(() => {
   const store: Record<string, string> = {};
 
@@ -23,12 +17,6 @@ beforeAll(() => {
     },
   } as unknown as Storage;
 });
-
-// // ---- Mock API calls ----
-// jest.mock('../../lib/pokeapi', () => ({
-//   fetchPokemonList: jest.fn().mockResolvedValue([]),
-//   fetchPokemonDetails: jest.fn().mockResolvedValue(null),
-// }));
 
 describe('TeamBuilder Component', () => {
   it('renders without crashing', () => {
